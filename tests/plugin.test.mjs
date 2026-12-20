@@ -60,11 +60,11 @@ test('disabled 时不注册任何工具', () => {
   assert.equal(registered.length, 0)
 })
 
-test('apply 注册两个工具且形状合法', () => {
+test('apply 注册四个工具且形状合法', () => {
   const { ctx, registered } = fakeCtx()
-  apply(ctx, {})
+  apply(ctx, { bridgeEnabled: false })
   const names = registered.map((d) => d.name)
-  assert.deepEqual(names, ['doubao_paint', 'doubao_status'])
+  assert.deepEqual(names, ['doubao_paint', 'doubao_status', 'doubao_conversations', 'doubao_send'])
 
   for (const def of registered) {
     assert.equal(typeof def.description, 'string')
@@ -75,7 +75,10 @@ test('apply 注册两个工具且形状合法', () => {
     assert.equal(typeof def.output.render, 'function')
     assert.equal(typeof def.execute, 'function')
     // render 返回 DSH 认识的 content blocks
-    const blocks = def.output.render({}, { files: ['C:\\a.png'], urls: [], seconds: 1.2 })
+    const value = def.name === 'doubao_conversations' ? { conversations: [] }
+      : def.name === 'doubao_send' ? { ok: true, conversationId: '1', title: 't' }
+      : { files: ['C:\\a.png'], urls: [], seconds: 1.2 }
+    const blocks = def.output.render({}, value)
     assert.ok(Array.isArray(blocks))
     assert.equal(blocks[0].type, 'text')
     assert.equal(typeof blocks[0].text, 'string')
@@ -84,7 +87,7 @@ test('apply 注册两个工具且形状合法', () => {
 
 test('doubao_paint 参数必填 prompt', () => {
   const { ctx, registered } = fakeCtx()
-  apply(ctx, {})
+  apply(ctx, { bridgeEnabled: false })
   const paint = registered.find((d) => d.name === 'doubao_paint')
   assert.ok(paint.parameters.properties.prompt, '要有 prompt 参数')
   assert.ok(paint.parameters.properties.prompts, '要有批量 prompts 参数')
@@ -95,7 +98,7 @@ test('doubao_paint 参数必填 prompt', () => {
 
 test('doubao_paint 拒绝空 prompt 与相对路径参考图', async () => {
   const { ctx, registered } = fakeCtx()
-  apply(ctx, {})
+  apply(ctx, { bridgeEnabled: false })
   const paint = registered.find((d) => d.name === 'doubao_paint')
   const exec = { agent: {}, signal: new AbortController().signal }
 
@@ -112,7 +115,7 @@ test('doubao_paint 拒绝空 prompt 与相对路径参考图', async () => {
 
 test('doubao_status 返回结构化状态且不抛错', async () => {
   const { ctx, registered } = fakeCtx()
-  apply(ctx, { cdpPort: 65530, appExe: 'C:\\nope\\not-there.exe' })
+  apply(ctx, { cdpPort: 65530, appExe: 'C:\\nope\\not-there.exe', bridgeEnabled: false })
   const status = registered.find((d) => d.name === 'doubao_status')
   const r = await status.execute({}, { agent: {}, signal: new AbortController().signal })
   assert.equal(typeof r.cdpAlive, 'boolean')

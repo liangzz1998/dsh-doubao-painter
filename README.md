@@ -145,6 +145,69 @@ echo '{"prompt":"..."}' | node tools\paint.mjs --stdin-json --json
 
 ---
 
+## 双向桥：豆包 ↔ DSH（v0.6.0）
+
+以前只有 DSH 单方面驱动豆包。v0.6.0 起两边可以互相找：
+
+### DSH → 豆包任意对话
+
+```
+doubao_conversations               → 列出豆包全部对话（id + 标题 + 是否当前）
+doubao_send({conversation, text})  → 给指定的豆包对话发一条消息
+  · conversation 可以是 id（纯数字）或标题片段
+  · 多个匹配会报 ambiguous 并列候选
+  · 发完顺手把这个 DSH 会话 ↔ 那个豆包对话记进 bindings.json
+```
+
+### 豆包 → DSH 任意会话
+
+插件在 `127.0.0.1:47890` 起了一个本地 HTTP 桥（只绑本机，带 token）：
+
+| 路由 | 作用 |
+|---|---|
+| `GET  /health` | 存活检查（不需要 token） |
+| `GET  /sessions` | 列 DSH 的全部会话：sessionId / 标题 / running / cwd |
+| `POST /send` | `{to, text, from?}` → 用 `ctx.sessionController.prompt()` 把消息投进那个会话，agent 会被唤醒 |
+| `GET  /conversations` | 列豆包对话 |
+| `POST /bind` | `{to, conversation}` 绑定一个 DSH 会话 ↔ 一个豆包对话 |
+| `GET  /bindings` | 看现有绑定 |
+| `GET  /state?sessionId=` | 看某会话状态（active/running/queue） |
+| `GET  /tail?sessionId=&n=` | 看某会话最后几条事件（确认 DSH 有没有回话） |
+
+`to` 可以是 sessionId，也可以是标题片段；有歧义会返回候选列表（409）。
+
+豆包那边用的脚本（同一份 token）：
+
+```
+~/.dsh/doubao-bridge/dsh-bridge.ps1 list|send|tail|bind|health
+~/.dsh/doubao-bridge/token.txt
+~/.dsh/doubao-bridge/bindings.json
+~/.dsh/doubao-bridge/messages.log
+```
+
+还给豆包写了一个 `dsh-bridge` 技能（`%LOCALAPPDATA%\Doubao\User Data\Default\.doubao\agent_mode\workspace\.skills\dsh-bridge\SKILL.md`），
+教它什么时候用、怎么调。
+
+### 配置
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| `bridgeEnabled` | `true` | 是否起本地 HTTP 桥 |
+| `bridgePort` | `47890` | 桥的端口（只绑 127.0.0.1） |
+| `bridgeRequireBinding` | `false` | `true` 时只有绑定了豆包对话的 DSH 会话才能收她的主动消息 |
+
+### 实测（2026-12-20）
+
+- DSH → 豆包：`doubao_send` 给「PowerShell命令输出」对话发了一条 → 豆包收到并回了 ✅
+- 豆包 → DSH：`POST /send` 给「电梯供电方式与照明原理」会话 → 该会话被唤醒，回了「收到」✅
+- ⚠️ 豆包 2.40.20 在普通对话里说她**不能执行 PowerShell**（10 月的 2.33.5 可以）。
+  `sandbox_runtime` 目录也没了、技能菜单里没有「本地电脑」入口。
+  所以「豆包自己跑 dsh-bridge.ps1 调桥」这一步目前卡在豆包侧：要等她那边有这个能力（本地电脑/工作台），
+  或者用户手动在终端里跑这个脚本。
+- `dsh-bridge` 技能还没出现在豆包的技能菜单里（可能列表有缓存 / 只显示常用）。
+
+---
+
 ## 附：视频取用（`tools/video.mjs`）
 
 借用豆包 `video-extract` 技能的脚本，下载在线视频 + 自动转 mp3，**不消耗对话额度、不用开豆包 UI**：

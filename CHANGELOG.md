@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.0 — 2026-12-20
+
+### 新增：双向桥（豆包 ↔ DSH）
+
+- 新增 `lib/bridge-server.mjs`：本地 HTTP 桥，只绑 `127.0.0.1:47890`，token 在 `~/.dsh/doubao-bridge/token.txt`。
+  - `GET /sessions` 用 `ctx.sessionController.list` + `sessionQuery.readTitle` 列 DSH 会话（标题/sessionId/running/cwd）
+  - `POST /send` 用 `ctx.sessionController.prompt()` 往任意 DSH 会话投消息（会唤醒那个 agent）
+  - `POST /bind` / `GET /bindings` 绑定表；`GET /state` / `GET /tail` 看会话状态与最后几条事件
+  - `bridgeRequireBinding`（默认 false）可将「只有绑定过的会话才收豆包主动消息」打开
+- 新增工具 `doubao_conversations`（列豆包全部对话：id + 标题）与 `doubao_send`（按 id 或标题片段给指定豆包对话发消息）
+- 新增豆包侧脚本 `~/.dsh/doubao-bridge/dsh-bridge.ps1`（list / send / tail / bind / health）与豆包技能
+  `dsh-bridge`（写进 `%LOCALAPPDATA%\Doubao\User Data\Default\.doubao\agent_mode\workspace\.skills\dsh-bridge\SKILL.md`）
+- 新增 `tools/send.mjs`（`--list` / `--id` / `--match`）
+- 实测：DSH → 豆包 OK（豆包收到并回复）；豆包 → DSH OK（`POST /send` 后目标会话被唤醒并回复）
+- ⚠️ 已知限制：豆包 2.40.20 的普通对话里不能执行 PowerShell（2.33.5 时可以），
+  豆包侧「自己跑脚本调桥」还需要她那边有本地执行能力；目前可由用户手动跑脚本
+
 ## 0.5.1 — 2026-10-31
 
 ### 修复
