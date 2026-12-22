@@ -167,6 +167,7 @@ doubao_send({conversation, text})  → 给指定的豆包对话发一条消息
 |---|---|
 | `GET  /health` | 存活检查（不需要 token） |
 | `GET  /sessions` | 列 DSH 的全部会话：sessionId / 标题 / running / cwd |
+| `POST /sessions/new` | `{cwd?, title?, text?, from?, bind?}` → 新建 DSH 会话，可选立即投递首条消息并绑定豆包对话 |
 | `POST /send` | `{to, text, from?}` → 用 `ctx.sessionController.prompt()` 把消息投进那个会话，agent 会被唤醒 |
 | `GET  /conversations` | 列豆包对话 |
 | `POST /bind` | `{to, conversation}` 绑定一个 DSH 会话 ↔ 一个豆包对话 |
@@ -179,7 +180,7 @@ doubao_send({conversation, text})  → 给指定的豆包对话发一条消息
 豆包那边用的脚本（同一份 token）：
 
 ```
-~/.dsh/doubao-bridge/dsh-bridge.ps1 list|send|tail|bind|health
+~/.dsh/doubao-bridge/dsh-bridge.ps1 list|new|send|tail|bind|health
 ~/.dsh/doubao-bridge/token.txt
 ~/.dsh/doubao-bridge/bindings.json
 ~/.dsh/doubao-bridge/messages.log
