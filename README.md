@@ -168,7 +168,7 @@ doubao_send({conversation, text})  → 给指定的豆包对话发一条消息
 | `GET  /health` | 存活检查（不需要 token） |
 | `GET  /sessions` | 列 DSH 的全部会话：sessionId / 标题 / running / cwd |
 | `POST /sessions/new` | `{cwd?, title?, text?, from?, bind?}` → 新建 DSH 会话，可选立即投递首条消息并绑定豆包对话 |
-| `POST /send` | `{to, text?, images?, mode?, from?}` → 用 `ctx.sessionController.prompt()` 把消息投进那个会话 · `mode:'steer'` = 中途引导（下一步生效，不等当前回合结束）· `images:["C:\\…\\a.png",…]` = 图片附件（本地路径→base64 image part） |
+| `POST /send` | `{to, text?, images?, mode?, from?}` → 用 `ctx.sessionController.prompt()` 把消息投进那个会话 · **默认 `mode:'steer'`**（中途引导，下一步生效；失败自动回退 `queue` 重试一次）· 显式 `mode:'queue'` 才一开始就排队 · `images:["C:\\…\\a.png",…]` = 图片附件（本地路径→base64 image part） |
 | `GET  /conversations` | 列豆包对话 |
 | `POST /bind` | `{to, conversation}` 绑定一个 DSH 会话 ↔ 一个豆包对话 |
 | `GET  /bindings` | 看现有绑定 |
@@ -183,10 +183,12 @@ doubao_send({conversation, text})  → 给指定的豆包对话发一条消息
 
 ### v0.7：插队 / 图片附件 / 授权共享
 
-- `dsh-bridge.ps1 send ... -Steer` → 请求里的 `mode:'steer'`，走 `agent.steer()`：插进「下一步」的收件箱，不等当前轮结束（只在 running 且当前 turn 还能 steer 时有效）
+- **默认 steer**（2026-12-24 用户确认的豆包↔DSH 约定）：`/send` 不传 `mode` 就是 `steer`（`agent.steer()` 插进「下一步」的收件箱，不等当前轮结束）；steer 被拒 / 不可用（含 `session/steer-unavailable`）时服务端自动退回 `queue` 重试一次，响应里 `mode` 是实际生效的、`fellBack:true` 表示回退过。
+  `dsh-bridge.ps1 send` 默认发 steer，`-Queue` 显式排队；ps1 侧也有同样的失败回退。
 - `dsh-bridge.ps1 send ... -Images "a.png","b.jpg"` → 图片附件（`{type:'image', mediaType, data, name}`）
 - 授权共享：`/share/preview` 拿预览（先给用户看）→ 用户同意 → `/share/approve` → `/share/send`。
   没 approve 就 send 会 403；预览过期 410。账本里 excerpt 在发送后删除，只留 digest。
+  `/share/send` 投到 DSH 会话时按目标 `running` 选 steer / queue（steer 失败退回 queue）。
 - 共享的内容限制为 `user/message` 与 `assistant/message` 的 **text 块**（不含 reasoning / 工具调用）。`fromSeq`/`toSeq`（含）可指定范围，不给就取最后 `n` 条（默认 6）。
 
 豆包那边用的脚本（同一份 token）：

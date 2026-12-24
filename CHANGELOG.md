@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1 — 2026-12-24
+
+- 约定（用户确认）：豆包↔DSH 经桥互发消息**默认 steer**；steer 不可用（空闲 / 回合收尾 / `session/steer-unavailable`）自动退回 queue
+- `POST /send`：不传 mode 就是 steer；steer 失败自动 `queue` 重试一次（响应含 `requestedMode` / `mode` / `fellBack`）
+- `POST /share/send` 投到 DSH 会话：按目标 `running` 选 steer / queue，steer 失败退回 queue（`deliveredMode`）
+- dsh-bridge.ps1（豆包侧，豆包改）：send 默认 steer，`-Queue` 显式排队，steer 类错误自动 queue 重试；SKILL.md 同步
+- 插件不生成 dsh-bridge.ps1（无模板），重载不会覆盖线上脚本
+
 ## 0.7.0 — 2026-12-24
 
 ### 新增
