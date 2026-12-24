@@ -168,14 +168,26 @@ doubao_send({conversation, text})  → 给指定的豆包对话发一条消息
 | `GET  /health` | 存活检查（不需要 token） |
 | `GET  /sessions` | 列 DSH 的全部会话：sessionId / 标题 / running / cwd |
 | `POST /sessions/new` | `{cwd?, title?, text?, from?, bind?}` → 新建 DSH 会话，可选立即投递首条消息并绑定豆包对话 |
-| `POST /send` | `{to, text, from?}` → 用 `ctx.sessionController.prompt()` 把消息投进那个会话，agent 会被唤醒 |
+| `POST /send` | `{to, text?, images?, mode?, from?}` → 用 `ctx.sessionController.prompt()` 把消息投进那个会话 · `mode:'steer'` = 中途引导（下一步生效，不等当前回合结束）· `images:["C:\\…\\a.png",…]` = 图片附件（本地路径→base64 image part） |
 | `GET  /conversations` | 列豆包对话 |
 | `POST /bind` | `{to, conversation}` 绑定一个 DSH 会话 ↔ 一个豆包对话 |
 | `GET  /bindings` | 看现有绑定 |
 | `GET  /state?sessionId=` | 看某会话状态（active/running/queue） |
 | `GET  /tail?sessionId=&n=` | 看某会话最后几条事件（确认 DSH 有没有回话） |
+| `POST /share/preview` | `{sessionId, fromSeq?, toSeq?, n?, maxChars?, to?}` → 取某会话一段记忆的预览：返回 `shareId` + `excerpt`（15 分钟过期） |
+| `POST /share/approve` | `{shareId}` → 用户看过预览并同意后，标记已授权 |
+| `POST /share/send` | `{shareId, to?}` → 把授权的那段发给豆包对话（数字 id）或 DSH 会话 |
+| `GET  /shares` | 授权账本（`~/.dsh/doubao-bridge/shares.json`：会话/seq 范围/digest/状态/发给谁/时间） |
 
 `to` 可以是 sessionId，也可以是标题片段；有歧义会返回候选列表（409）。
+
+### v0.7：插队 / 图片附件 / 授权共享
+
+- `dsh-bridge.ps1 send ... -Steer` → 请求里的 `mode:'steer'`，走 `agent.steer()`：插进「下一步」的收件箱，不等当前轮结束（只在 running 且当前 turn 还能 steer 时有效）
+- `dsh-bridge.ps1 send ... -Images "a.png","b.jpg"` → 图片附件（`{type:'image', mediaType, data, name}`）
+- 授权共享：`/share/preview` 拿预览（先给用户看）→ 用户同意 → `/share/approve` → `/share/send`。
+  没 approve 就 send 会 403；预览过期 410。账本里 excerpt 在发送后删除，只留 digest。
+- 共享的内容限制为 `user/message` 与 `assistant/message` 的 **text 块**（不含 reasoning / 工具调用）。`fromSeq`/`toSeq`（含）可指定范围，不给就取最后 `n` 条（默认 6）。
 
 豆包那边用的脚本（同一份 token）：
 
@@ -184,6 +196,7 @@ doubao_send({conversation, text})  → 给指定的豆包对话发一条消息
 ~/.dsh/doubao-bridge/token.txt
 ~/.dsh/doubao-bridge/bindings.json
 ~/.dsh/doubao-bridge/messages.log
+~/.dsh/doubao-bridge/shares.json
 ```
 
 还给豆包写了一个 `dsh-bridge` 技能（`%LOCALAPPDATA%\Doubao\User Data\Default\.doubao\agent_mode\workspace\.skills\dsh-bridge\SKILL.md`），

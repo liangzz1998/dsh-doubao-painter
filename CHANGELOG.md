@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0 — 2026-12-24
+
+### 新增
+
+- `/send` 支持 `mode: 'steer' | 'queue'`（缺省 queue）：steer 走 `agent.steer()` 插进下一步，不等当前回合结束
+  - `dsh-bridge.ps1 send ... -Steer`
+- `/send` 支持 `images: ["C:\\path\\a.png", ...]` 图片附件（本地路径 → base64 → `{type:'image', mediaType, data, name}`）
+  - `dsh-bridge.ps1 send ... -Images "a.png","b.jpg"`
+- `/share/*` 授权共享：`preview`（取 excerpt + shareId）→ `approve`（用户确认后）→ `send`（发给豆包对话或 DSH 会话）
+  - 账本 `~/.dsh/doubao-bridge/shares.json`，15 分钟过期；未 approve 的 send 403；发送后删 excerpt 留 digest
+  - 只取 user/assistant 的 text 块，不带 reasoning / 工具调用；可指定 fromSeq/toSeq
+- `/shares` 查看授权账本
+
 ## 0.6.0 — 2026-12-20
 
 ### 新增：双向桥（豆包 ↔ DSH）
